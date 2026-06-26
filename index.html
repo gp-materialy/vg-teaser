@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Format Traffic Cone</title>
+  <meta name="description" content="An interactive traffic cone that reveals random audio and video formats.">
+
+  <script>
+    (() => {
+      const storageKey = "traffic-cone-theme";
+      let storedTheme = null;
+
+      try {
+        storedTheme = localStorage.getItem(storageKey);
+      } catch (error) {
+        storedTheme = null;
+      }
+
+      const prefersDark = window.matchMedia &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches;
+
+      const theme = storedTheme === "dark" || storedTheme === "light"
+        ? storedTheme
+        : prefersDark
+          ? "dark"
+          : "light";
+
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+
+  <style>
+    :root {
+      color-scheme: light;
+
+      --bg-solid: #f7fbff;
+      --light-bg-opacity: 1;
+      --dark-bg-opacity: 0;
+
+      --text: #122033;
+      --muted: #58677a;
+
+      --ui-bg: rgba(255, 255, 255, 0.76);
+      --ui-border: rgba(20, 35, 55, 0.15);
+      --ui-shadow: rgba(28, 39, 58, 0.14);
+
+      --ground-center: rgba(214, 221, 231, 0.88);
+      --ground-mid: rgba(178, 189, 203, 0.42);
+      --ground-line: rgba(80, 94, 115, 0.18);
+      --ground-shadow: rgba(31, 42, 58, 0.16);
+
+      --answer-bg: rgba(255, 255, 255, 0.9);
+      --answer-border: rgba(30, 44, 65, 0.18);
+      --answer-shadow: rgba(35, 45, 62, 0.2);
+
+      --cone-orange-light: #ffb24d;
+      --cone-orange: #ff7a1a;
+      --cone-orange-dark: #d94f00;
+      --cone-base: #c44600;
+      --cone-stroke: rgba(103, 43, 0, 0.55);
+      --cone-stripe: #fff7e8;
+      --cone-stripe-shadow: rgba(122, 55, 0, 0.18);
+      --cone-shadow: rgba(54, 45, 36, 0.28);
+
+      --focus: #2563eb;
+
+      --color-duration: 260ms;
+      --move-duration: 720ms;
+      --move-ease: cubic-bezier(0.18, 0.82, 0.2, 1);
+
+      --cone-width: clamp(190px, 42vw, 290px);
+      --ground-bottom: clamp(28px, 7vh, 58px);
+      --ground-height: clamp(70px, 13vh, 92px);
+      --tilt-shift: clamp(44px, 9vw, 72px);
+      --lift-y: clamp(-190px, -24vh, -130px);
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+
+      --bg-solid: #0c1020;
+      --light-bg-opacity: 0;
+      --dark-bg-opacity: 1;
+
+      --text: #f4f7fb;
+      --muted: #b8c2d0;
+
+      --ui-bg: rgba(17, 24, 39, 0.78);
+      --ui-border: rgba(255, 255, 255, 0.14);
+      --ui-shadow: rgba(0, 0, 0, 0.42);
+
+      --ground-center: rgba(78, 91, 114, 0.86);
+      --ground-mid: rgba(42, 52, 73, 0.6);
+      --ground-line: rgba(227, 234, 246, 0.14);
+      --ground-shadow: rgba(0, 0, 0, 0.55);
+
+      --answer-bg: rgba(21, 29, 45, 0.93);
+      --answer-border: rgba(255, 255, 255, 0.18);
+      --answer-shadow: rgba(0, 0, 0, 0.45);
+
+      --cone-orange-light: #ffc05f;
+      --cone-orange: #ff8224;
+      --cone-orange-dark: #e45600;
+      --cone-base: #b94200;
+      --cone-stroke: rgba(255, 205, 150, 0.2);
+      --cone-stripe: #fff3dc;
+      --cone-stripe-shadow: rgba(0, 0, 0, 0.25);
+      --cone-shadow: rgba(0, 0, 0, 0.55);
+
+      --focus: #93c5fd;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      min-height: 100%;
+    }
+
+    body {
+      min-height: 100vh;
+      min-height: 100svh;
+      margin: 0;
+      position: relative;
+      isolation: isolate;
+      overflow-x: hidden;
+      color: var(--text);
+      background-color: var(--bg-solid);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      transition:
+        color var(--color-duration) ease,
+        background-color var(--color-duration) ease;
+    }
+
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      transition: opacity var(--color-duration) ease;
+    }
+
+    body::before {
+      opacity: var(--light-bg-opacity);
+      background:
+        radial-gradient(circle at 50% 34%, rgba(255, 139, 42, 0.18), transparent 34rem),
+        radial-gradient(circle at 12% 18%, rgba(80, 145, 255, 0.13), transparent 28rem),
+        linear-gradient(145deg, #edf6ff 0%, #fbfdff 58%, #f5f1ea 100%);
+    }
+
+    body::after {
+      opacity: var(--dark-bg-opacity);
+      background:
+        radial-gradient(circle at 50% 31%, rgba(255, 122, 26, 0.22), transparent 34rem),
+        radial-gradient(circle at 85% 18%, rgba(70, 112, 255, 0.14), transparent 28rem),
+        linear-gradient(145deg, #080c17 0%, #111a2d 58%, #191420 100%);
+    }
+
+    button {
+      font: inherit;
+    }
+
+    .site-header {
+      position: fixed;
+      top: max(16px, env(safe-area-inset-top));
+      right: max(16px, env(safe-area-inset-right));
+      z-index: 10;
+    }
+
+    .theme-toggle {
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.66rem 0.9rem;
+      border: 1px solid var(--ui-border);
+      border-radius: 999px;
+      color: var(--text);
+      background: var(--ui-bg);
+      box-shadow: 0 12px 32px var(--ui-shadow);
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      backdrop-filter: blur(12px);
+      transition:
+        color var(--color-duration) ease,
+        background-color var(--color-duration) ease,
+        border-color var(--color-duration) ease,
+        box-shadow var(--color-duration) ease,
+        transform 180ms ease;
+    }
+
+    .theme-toggle:hover {
+      transform: translateY(-1px);
+    }
+
+    .theme-toggle:active {
+      transform: translateY(0);
+    }
+
+    .theme-toggle:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 4px;
+    }
+
+    .theme-toggle__icon {
+      width: 1.25em;
+      line-height: 1;
+      display: inline-grid;
+      place-items: center;
+    }
+
+    .theme-toggle__text {
+      font-size: 0.94rem;
+      font-weight: 700;
+    }
+
+    .page-shell {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      min-height: 100svh;
+      width: 100%;
+      display: grid;
+      place-items: center;
+      padding: 5.25rem 1rem 2rem;
+    }
+
+    .scene {
+      width: min(94vw, 580px);
+      height: 620px;
+      height: clamp(430px, calc(100svh - 7.25rem), 640px);
+      position: relative;
+      display: grid;
+      place-items: center;
+    }
+
+    .ground {
+      position: absolute;
+      left: 50%;
+      bottom: var(--ground-bottom);
+      z-index: 1;
+      width: clamp(280px, 76vw, 500px);
+      height: var(--ground-height);
+      transform: translateX(-50%);
+      border-radius: 50%;
+      background:
+        radial-gradient(ellipse at center, var(--ground-center) 0%, var(--ground-center) 34%, var(--ground-mid) 61%, transparent 75%);
+      box-shadow: 0 22px 52px var(--ground-shadow);
+      transition:
+        background-color var(--color-duration) ease,
+        box-shadow var(--color-duration) ease,
+        opacity var(--color-duration) ease;
+    }
+
+    .ground::after {
+      content: "";
+      position: absolute;
+      left: 12%;
+      right: 12%;
+      top: 49%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--ground-line), transparent);
+    }
+
+    .answer {
+      position: absolute;
+      left: 50%;
+      bottom: calc(var(--ground-bottom) + 50px);
+      z-index: 2;
+      max-width: min(82vw, 420px);
+      padding: 0.72rem 1.08rem;
+      border: 1px solid var(--answer-border);
+      border-radius: 999px;
+      color: var(--text);
+      background: var(--answer-bg);
+      box-shadow: 0 14px 34px var(--answer-shadow);
+      font-size: clamp(1rem, 2.7vw, 1.35rem);
+      font-weight: 850;
+      line-height: 1.1;
+      letter-spacing: 0.035em;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      user-select: none;
+      transform: translate(-50%, 14px) scale(0.95);
+      transition:
+        opacity 220ms ease,
+        transform 340ms cubic-bezier(0.2, 0.85, 0.25, 1),
+        color var(--color-duration) ease,
+        background-color var(--color-duration) ease,
+        border-color var(--color-duration) ease,
+        box-shadow var(--color-duration) ease;
+    }
+
+    .answer.is-visible {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+
+    .scene[data-state="revealed"] .answer.is-visible {
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    .scene[data-state="revealed"] .answer.is-visible:hover {
+      transform: translate(-50%, -3px) scale(1.02);
+    }
+
+    .answer:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 4px;
+    }
+
+    .answer:disabled {
+      cursor: default;
+    }
+
+    .cone-button {
+      position: absolute;
+      left: 50%;
+      bottom: calc(var(--ground-bottom) + 30px);
+      z-index: 3;
+      width: var(--cone-width);
+      aspect-ratio: 260 / 320;
+      padding: 0;
+      border: 0;
+      color: inherit;
+      background: transparent;
+      cursor: pointer;
+      transform: translateX(-50%) translateY(0) rotate(0deg);
+      transform-origin: 50% 95%;
+      filter: drop-shadow(0 26px 17px var(--cone-shadow));
+      will-change: transform, filter;
+      -webkit-tap-highlight-color: transparent;
+      transition:
+        transform var(--move-duration) var(--move-ease),
+        filter var(--move-duration) ease;
+    }
+
+    .scene[data-state="covered"] .cone-button:hover .cone-svg {
+      transform: translateY(-3px) scale(1.012);
+    }
+
+    .cone-button:active .cone-svg {
+      transform: translateY(0) scale(0.995);
+    }
+
+    .cone-button:disabled {
+      cursor: default;
+    }
+
+    .cone-button:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 8px;
+      border-radius: 28px;
+    }
+
+    .cone-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+      transform-origin: 50% 95%;
+      transition: transform 180ms ease;
+    }
+
+    .scene.reveal-left .cone-button {
+      transform-origin: 37% 95%;
+      transform: translateX(calc(-50% - var(--tilt-shift))) translateY(9px) rotate(-27deg);
+      filter: drop-shadow(16px 30px 18px var(--cone-shadow));
+    }
+
+    .scene.reveal-right .cone-button {
+      transform-origin: 63% 95%;
+      transform: translateX(calc(-50% + var(--tilt-shift))) translateY(9px) rotate(27deg);
+      filter: drop-shadow(-16px 30px 18px var(--cone-shadow));
+    }
+
+    .scene.reveal-up .cone-button {
+      transform-origin: 50% 50%;
+      transform: translateX(-50%) translateY(var(--lift-y)) rotate(-2deg) scale(0.985);
+      filter: drop-shadow(0 38px 24px var(--cone-shadow));
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 460px) {
+      .theme-toggle {
+        padding-inline: 0.78rem;
+      }
+
+      .theme-toggle__text {
+        display: none;
+      }
+
+      .answer {
+        letter-spacing: 0.02em;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      :root {
+        --move-duration: 1ms;
+        --color-duration: 1ms;
+      }
+
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+      }
+
+      .theme-toggle,
+      .answer,
+      .cone-button,
+      .cone-svg,
+      body,
+      body::before,
+      body::after {
+        transition-duration: 1ms !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="site-header">
+    <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">
+      <span class="theme-toggle__icon" id="themeIcon" aria-hidden="true">☾</span>
+      <span class="theme-toggle__text" id="themeText">Dark</span>
+    </button>
+  </header>
+
+  <main class="page-shell" aria-labelledby="pageTitle">
+    <h1 class="sr-only" id="pageTitle">Random audio and video extension picker under a traffic cone</h1>
+
+    <section class="scene" id="scene" data-state="covered" aria-label="Interactive traffic cone">
+      <div class="ground" aria-hidden="true"></div>
+
+      <button
+        class="answer"
+        id="answerButton"
+        type="button"
+        disabled
+        tabindex="-1"
+        aria-hidden="true"
+        aria-live="polite">
+      </button>
+
+      <button
+        class="cone-button"
+        id="coneButton"
+        type="button"
+        aria-label="Click the traffic cone to reveal a random label">
+        <svg class="cone-svg" viewBox="0 0 260 320" focusable="false" aria-hidden="true">
+          <defs>
+            <linearGradient id="coneBodyGradient" x1="58" y1="0" x2="202" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" style="stop-color: var(--cone-orange-dark);"></stop>
+              <stop offset="22%" style="stop-color: var(--cone-orange);"></stop>
+              <stop offset="52%" style="stop-color: var(--cone-orange-light);"></stop>
+              <stop offset="78%" style="stop-color: var(--cone-orange);"></stop>
+              <stop offset="100%" style="stop-color: var(--cone-orange-dark);"></stop>
+            </linearGradient>
+
+            <linearGradient id="coneBaseGradient" x1="34" y1="250" x2="226" y2="250" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" style="stop-color: var(--cone-base);"></stop>
+              <stop offset="48%" style="stop-color: var(--cone-orange);"></stop>
+              <stop offset="100%" style="stop-color: var(--cone-base);"></stop>
+            </linearGradient>
+
+            <clipPath id="coneBodyClip">
+              <path d="M130 25 C122 25 117 31 114 43 L61 246 C58 259 68 270 82 270 H178 C192 270 202 259 199 246 L146 43 C143 31 138 25 130 25 Z"></path>
+            </clipPath>
+          </defs>
+
+          <ellipse cx="130" cy="292" rx="92" ry="16" style="fill: var(--cone-shadow); opacity: 0.22;"></ellipse>
+
+          <g>
+            <path
+              d="M130 25 C122 25 117 31 114 43 L61 246 C58 259 68 270 82 270 H178 C192 270 202 259 199 246 L146 43 C143 31 138 25 130 25 Z"
+              style="fill: url(#coneBodyGradient); stroke: var(--cone-stroke); stroke-width: 4; stroke-linejoin: round;">
+            </path>
+
+            <g clip-path="url(#coneBodyClip)">
+              <path
+                d="M112 48 H148 L153 73 H107 Z"
+                style="fill: var(--cone-stripe); opacity: 0.96;">
+              </path>
+
+              <path
+                d="M91 116 H169 L177 151 H83 Z"
+                style="fill: var(--cone-stripe); filter: drop-shadow(0 4px 0 var(--cone-stripe-shadow));">
+              </path>
+
+              <path
+                d="M73 195 H187 L197 235 H63 Z"
+                style="fill: var(--cone-stripe); filter: drop-shadow(0 4px 0 var(--cone-stripe-shadow));">
+              </path>
+
+              <path
+                d="M126 31 C119 63 102 146 81 260 H62 L114 43 C117 31 122 25 130 25 Z"
+                style="fill: rgba(255, 255, 255, 0.18);">
+              </path>
+
+              <path
+                d="M146 43 L199 246 C202 259 192 270 178 270 H160 C147 176 137 95 132 26 C139 26 143 32 146 43 Z"
+                style="fill: rgba(90, 32, 0, 0.13);">
+              </path>
+            </g>
+
+            <path
+              d="M49 244 C51 236 60 231 72 231 H188 C200 231 209 236 211 244 L226 285 C231 298 222 306 207 306 H53 C38 306 29 298 34 285 Z"
+              style="fill: url(#coneBaseGradient); stroke: var(--cone-stroke); stroke-width: 4; stroke-linejoin: round;">
+            </path>
+
+            <path
+              d="M61 266 H199 C205 266 210 271 211 278 L212 284 H48 L49 278 C50 271 55 266 61 266 Z"
+              style="fill: var(--cone-stripe); opacity: 0.94;">
+            </path>
+
+            <path
+              d="M51 292 H209"
+              style="fill: none; stroke: rgba(82, 32, 0, 0.22); stroke-width: 4; stroke-linecap: round;">
+            </path>
+          </g>
+        </svg>
+      </button>
+    </section>
+  </main>
+
+  <script>
+    const extensions = [
+      "mp4, mov, webm",
+      "mp3, wav, flac",
+      "avi, mkv, m4v",
+      "aac, ogg, opus",
+      "mpeg, mpg, 3gp",
+      "m4a, wma, aiff"
+    ];
+
+    const revealClasses = [
+      "reveal-left",
+      "reveal-right",
+      "reveal-up"
+    ];
+
+    const scene = document.getElementById("scene");
+    const coneButton = document.getElementById("coneButton");
+    const answerButton = document.getElementById("answerButton");
+    const themeToggle = document.getElementById("themeToggle");
+    const themeIcon = document.getElementById("themeIcon");
+    const themeText = document.getElementById("themeText");
+    const root = document.documentElement;
+
+    const app = {
+      state: "covered",
+      lastText: "",
+      lastRevealClass: ""
+    };
+
+    function pickDifferent(items, previous) {
+      const available = items.filter((item) => item !== previous);
+      const pool = available.length > 0 ? available : items;
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function removeRevealClasses() {
+      revealClasses.forEach((className) => {
+        scene.classList.remove(className);
+      });
+    }
+
+    function parseTimeValue(value) {
+      const trimmed = value.trim();
+
+      if (trimmed.endsWith("ms")) {
+        return Number.parseFloat(trimmed);
+      }
+
+      if (trimmed.endsWith("s")) {
+        return Number.parseFloat(trimmed) * 1000;
+      }
+
+      return 0;
+    }
+
+    function getMaxTransitionTimeMs(element) {
+      const styles = window.getComputedStyle(element);
+      const durations = styles.transitionDuration.split(",").map(parseTimeValue);
+      const delays = styles.transitionDelay.split(",").map(parseTimeValue);
+      const count = Math.max(durations.length, delays.length);
+
+      let max = 0;
+
+      for (let index = 0; index < count; index += 1) {
+        const duration = durations[index % durations.length] || 0;
+        const delay = delays[index % delays.length] || 0;
+        max = Math.max(max, duration + delay);
+      }
+
+      return max;
+    }
+
+    function waitForConeTransition() {
+      return new Promise((resolve) => {
+        const timeoutMs = Math.max(getMaxTransitionTimeMs(coneButton) + 80, 90);
+        let finished = false;
+
+        const done = () => {
+          if (finished) {
+            return;
+          }
+
+          finished = true;
+          window.clearTimeout(timer);
+          coneButton.removeEventListener("transitionend", onTransitionEnd);
+          resolve();
+        };
+
+        const onTransitionEnd = (event) => {
+          const isTransform = event.propertyName === "transform" ||
+            event.propertyName.endsWith("transform");
+
+          if (event.target === coneButton && isTransform) {
+            done();
+          }
+        };
+
+        const timer = window.setTimeout(done, timeoutMs);
+        coneButton.addEventListener("transitionend", onTransitionEnd);
+      });
+    }
+
+    function setState(nextState) {
+      app.state = nextState;
+      scene.dataset.state = nextState;
+
+      const isCovered = nextState === "covered";
+      const isRevealed = nextState === "revealed";
+
+      coneButton.disabled = !isCovered;
+      answerButton.disabled = !isRevealed;
+
+      if (isCovered) {
+        coneButton.setAttribute("aria-label", "Click the traffic cone to reveal a random label");
+        answerButton.setAttribute("aria-hidden", "true");
+        answerButton.setAttribute("tabindex", "-1");
+        answerButton.removeAttribute("aria-label");
+      } else if (isRevealed) {
+        coneButton.setAttribute("aria-label", "The traffic cone is revealed. Click the label on the ground to cover it.");
+        answerButton.setAttribute("aria-hidden", "false");
+        answerButton.setAttribute("tabindex", "0");
+        answerButton.setAttribute("aria-label", "Click to cover the label: " + answerButton.textContent);
+      } else {
+        coneButton.setAttribute("aria-label", "Animation in progress");
+        answerButton.setAttribute("aria-hidden", "true");
+        answerButton.setAttribute("tabindex", "-1");
+        answerButton.removeAttribute("aria-label");
+      }
+    }
+
+    async function revealCone(openedWithKeyboard) {
+      if (app.state !== "covered") {
+        return;
+      }
+
+      setState("animating");
+      removeRevealClasses();
+
+      answerButton.classList.remove("is-visible");
+      answerButton.textContent = pickDifferent(extensions, app.lastText);
+      app.lastText = answerButton.textContent;
+
+      const revealClass = pickDifferent(revealClasses, app.lastRevealClass);
+      app.lastRevealClass = revealClass;
+
+      void scene.offsetWidth;
+
+      const transition = waitForConeTransition();
+
+      window.requestAnimationFrame(() => {
+        scene.classList.add(revealClass);
+        answerButton.classList.add("is-visible");
+      });
+
+      await transition;
+
+      setState("revealed");
+
+      if (openedWithKeyboard) {
+        answerButton.focus({ preventScroll: true });
+      }
+    }
+
+    async function coverCone(closedWithKeyboard) {
+      if (app.state !== "revealed") {
+        return;
+      }
+
+      setState("animating");
+
+      const transition = waitForConeTransition();
+
+      answerButton.classList.remove("is-visible");
+      removeRevealClasses();
+
+      await transition;
+
+      answerButton.textContent = "";
+      setState("covered");
+
+      if (closedWithKeyboard) {
+        coneButton.focus({ preventScroll: true });
+      }
+    }
+
+    function readStoredTheme() {
+      try {
+        return localStorage.getItem("traffic-cone-theme");
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function saveTheme(theme) {
+      try {
+        localStorage.setItem("traffic-cone-theme", theme);
+      } catch (error) {
+        return;
+      }
+    }
+
+    function applyTheme(theme, shouldSave) {
+      root.dataset.theme = theme;
+
+      const isDark = theme === "dark";
+
+      themeToggle.setAttribute("aria-pressed", String(isDark));
+      themeToggle.setAttribute(
+        "aria-label",
+        isDark ? "Switch to light mode" : "Switch to dark mode"
+      );
+
+      themeIcon.textContent = isDark ? "☀" : "☾";
+
+      if (shouldSave) {
+        saveTheme(theme);
+      }
+    }
+
+    coneButton.addEventListener("click", (event) => {
+      revealCone(event.detail === 0);
+    });
+
+    answerButton.addEventListener("click", (event) => {
+      coverCone(event.detail === 0);
+    });
+
+    themeToggle.addEventListener("click", () => {
+      const nextTheme = root.dataset.theme === "dark" ? "light" : "dark";
+      applyTheme(nextTheme, true);
+    });
+
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+    if (typeof mediaQuery.addEventListener === "function") {
+      mediaQuery.addEventListener("change", (event) => {
+        if (readStoredTheme() === null) {
+          applyTheme(event.matches ? "dark" : "light", false);
+        }
+      });
+    }
+
+    applyTheme(root.dataset.theme === "dark" ? "dark" : "light", false);
+    setState("covered");
+  </script>
+</body>
+</html>
